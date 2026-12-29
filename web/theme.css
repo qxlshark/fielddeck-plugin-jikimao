@@ -21,18 +21,18 @@
   --red: #ff9cb8;
   --redbg: rgba(132, 36, 76, 0.42);
 
-  /* Generous margins & soft rounded corners for longcat border breathing room */
-  --fd-radius-pane: 18px;
-  --fd-radius-control: 8px;
+  /* Wider margins & soft rounded corners for chubby 3-segment longcat borders */
+  --fd-radius-pane: 24px;
+  --fd-radius-control: 9px;
   --fd-radius-badge: 5px;
-  --fd-radius-dialog: 14px;
+  --fd-radius-dialog: 16px;
   --fd-radius-nav: 9px;
   --radius: var(--fd-radius-pane);
 
-  --fd-gap: 28px;
-  --fd-canvas-pad: 30px 30px 30px 30px;
-  --fd-container-pad: 26px;
-  --fd-pane-head-h: 40px;
+  --fd-gap: 38px;
+  --fd-canvas-pad: 38px 40px 36px 40px;
+  --fd-container-pad: 30px;
+  --fd-pane-head-h: 44px;
   --fd-bar-height: 48px;
   --fd-footer-height: 26px;
   --fd-border-width: 1px;
@@ -170,6 +170,7 @@
 }
 
 :root[data-theme-id="jikimao-fluid"] .pane > .pane-head {
+  padding: 5px 16px 2px 18px;
   border-radius: calc(var(--fd-radius-pane) - 1px) calc(var(--fd-radius-pane) - 1px) 0 0;
   border-bottom-color: rgba(226, 206, 255, 0.16);
 }
@@ -179,6 +180,7 @@
 }
 
 :root[data-theme-id="jikimao-fluid"] .pane > .pane-body {
+  padding: 8px 14px 12px 14px;
   border-radius: 0 0 calc(var(--fd-radius-pane) - 1px) calc(var(--fd-radius-pane) - 1px);
   overflow: auto;
 }
@@ -190,7 +192,7 @@
 :root[data-theme-id="jikimao-fluid"] .pane.container-pane > .pane-body {
   background: rgba(26, 18, 56, 0.34);
   padding: var(--fd-container-pad);
-  overflow: auto;
+  overflow: hidden;
 }
 
 :root[data-theme-id="jikimao-fluid"] .gutter:hover:after,
@@ -372,49 +374,56 @@
 
 .jikimao-cat-head {
   position: absolute;
-  height: auto;
   pointer-events: none;
   user-select: none;
-  transform-origin: 50% 56%;
-  filter: drop-shadow(0 3px 6px rgba(24, 15, 56, 0.42));
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 3px 6px rgba(24, 15, 56, 0.4));
+}
+
+.jikimao-cat-tail {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 50% 0%;
+  filter: drop-shadow(0 3px 6px rgba(24, 15, 56, 0.38));
 }
 
 /* ========================================================================
-   Bottom-Right Chin-Resting Corner Mascot
+   Bottom-Right Chin-Resting Corner Mascot (planted flush on footer bar)
    ======================================================================== */
 .jikimao-corner-mascot {
   position: fixed;
-  right: 10px;
-  bottom: var(--fd-footer-height, 26px);
-  width: clamp(128px, 13.5vw, 196px);
+  right: 12px;
+  bottom: calc(var(--fd-footer-height, 26px) - 2px);
+  width: clamp(160px, 16vw, 230px);
   z-index: 1200;
   pointer-events: none;
   user-select: none;
-  transform-origin: bottom right;
-  animation: jikimao-float 4.8s ease-in-out infinite;
+  transform-origin: bottom center;
+  animation: jikimao-breathe 4.6s ease-in-out infinite;
 }
 
 .jikimao-corner-mascot img {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 8px 18px rgba(20, 12, 52, 0.52));
+  filter: drop-shadow(0 8px 18px rgba(20, 12, 52, 0.5));
 }
 
-@keyframes jikimao-float {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50%      { transform: translate3d(0, -6px, 0); }
+@keyframes jikimao-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50%      { transform: scaleY(1.015); }
 }
 
 @media (max-width: 620px) {
   :root[data-theme-id="jikimao-fluid"] {
-    --fd-gap: 18px;
-    --fd-canvas-pad: 18px 14px 16px 14px;
-    --fd-container-pad: 14px;
-    --fd-radius-pane: 14px;
+    --fd-gap: 24px;
+    --fd-canvas-pad: 22px 18px 20px 18px;
+    --fd-container-pad: 20px;
+    --fd-radius-pane: 18px;
   }
   .jikimao-corner-mascot {
-    width: 104px;
+    width: 128px;
     right: 6px;
   }
 }

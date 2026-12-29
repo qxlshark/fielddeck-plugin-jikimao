@@ -1,14 +1,30 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const CAT_HEAD_URL = new URL('./assets/cat_head_peeking.webp', import.meta.url).href;
+
+export const LONGCAT_HEAD_URL = new URL('./assets/longcat_head.webp', import.meta.url).href;
+export const LONGCAT_MID_URL = new URL('./assets/longcat_mid.webp', import.meta.url).href;
+export const LONGCAT_TAIL_URL = new URL('./assets/longcat_tail.webp', import.meta.url).href;
 
 export const EDGES = Object.freeze(['top', 'right', 'bottom', 'left']);
 
-const EDGE_ANGLES = Object.freeze({
-  top: 0,
-  right: 90,
-  bottom: 180,
-  left: -90,
+/**
+ * Pixel-calibrated Figure-1 tube profile (from metrics.json).
+ */
+export const LONGCAT_METRICS = Object.freeze({
+  tubePx: 96,
+  outlineColor: '#1c0f3a',
+  furColor: '#755ea8',
+  edgeColor: '#cfc4db',
+  bellyColor: '#fef7f1',
+  outlineFrac: 1.0,
+  furFrac: 0.9474,
+  edgeFrac: 0.695,
+  bellyFrac: 0.6623,
+  head: Object.freeze({ width: 252, height: 345, tubePx: 96, anchorX: 0.5 }),
+  tail: Object.freeze({ width: 214, height: 215, tubePx: 96, anchorX: 0.5 }),
 });
+
+const STRAIGHT_INDICES = Object.freeze([0, 2, 4, 6]);
+const EDGE_TO_SEG = Object.freeze({ top: 0, right: 2, bottom: 4, left: 6 });
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -25,23 +41,39 @@ function nextRand(rng) {
 }
 
 /**
- * Pick a randomized longcat placement for a pane.
- * - `edge`: one of 'top' | 'right' | 'bottom' | 'left'
- * - `t`: normalized position along the straight portion of the chosen edge.
- *        When edge === 'top', restricted to [0.24, 0.64] to avoid top-left title
- *        icons and top-right .pane-actions buttons.
- *        Otherwise in [0.22, 0.72].
+ * Convert a travel tangent (tx, ty) to CSS rotation degrees for vertical sprites
+ * whose natural tube travel direction is DOWN (0, +1).
+ *   DOWN  ( 0,  1) ->   0 deg
+ *   RIGHT ( 1,  0) -> -90 deg
+ *   UP    ( 0, -1) -> -180 deg
+ *   LEFT  (-1,  0) -> +90 deg
+ */
+export function tangentToSpriteDeg(tx, ty) {
+  let deg = (Math.atan2(ty, tx) * 180) / Math.PI - 90;
+  deg = ((((deg + 180) % 360) + 360) % 360) - 180;
+  if (Math.abs(deg + 180) < 1e-6) deg = 180;
+  return fmt(deg);
+}
+
+/**
+ * Pick a randomized 3-segment longcat placement for a pane.
+ * - `edge`: 'top' | 'right' | 'bottom' | 'left'
+ * - `t`: normalized position along the chosen edge's safe straight span
  * - `dir`: +1 (clockwise) or -1 (counter-clockwise)
- * - `wrapFraction`: fraction of the rounded-rectangle perimeter wrapped [0.86, 0.93]
+ * - `wrapFraction`: preferred fraction of perimeter wrapped by Mid [0.64, 0.80]
  */
 export function pickCatPlacement(paneId, rng = Math.random) {
-  const edgeIdx = Math.floor(nextRand(rng) * EDGES.length);
-  const edge = EDGES[edgeIdx];
-  const tMin = edge === 'top' ? 0.24 : 0.22;
-  const tMax = edge === 'top' ? 0.64 : 0.72;
-  const t = tMin + nextRand(rng) * (tMax - tMin);
+  const edge = EDGES[Math.floor(nextRand(rng) * EDGES.length)];
   const dir = nextRand(rng) < 0.5 ? 1 : -1;
-  const wrapFraction = 0.86 + nextRand(rng) * 0.07;
+  let tMin = 0.24;
+  let tMax = 0.74;
+  if (edge === 'top') {
+    // Keep head & hair well away from top-left title icon and top-right .pane-actions
+    tMin = dir === 1 ? 0.34 : 0.28;
+    tMax = dir === 1 ? 0.64 : 0.56;
+  }
+  const t = tMin + nextRand(rng) * (tMax - tMin);
+  const wrapFraction = 0.64 + nextRand(rng) * 0.16;
   return {
     paneId: String(paneId ?? ''),
     edge,
@@ -52,45 +84,59 @@ export function pickCatPlacement(paneId, rng = Math.random) {
 }
 
 /**
- * Build exact rounded-rectangle perimeter SVG path & anchor coordinates
- * for the Gemini longcat body, peeking cat head, fluffy tail, and star charms.
+ * Build exact 3-segment (Head -> Bendable Mid SVG -> Tail) rounded-rectangle
+ * geometry with zero-seam sprite scaling, exact tangent rotation, straight-segment
+ * start/end snapping, and guaranteed head/tail non-collision.
  */
-export function buildLongcatGeometry(width, height, radius = 18, placement = null) {
-  const w = Math.max(24, Number(width) || 0);
-  const h = Math.max(24, Number(height) || 0);
-  const inset = 0.5;
+export function buildLongcatGeometry(width, height, radius = 24, placement = null, options = {}) {
+  const w = Math.max(48, Number(width) || 0);
+  const h = Math.max(32, Number(height) || 0);
+  const minDim = Math.min(w, h);
+
+  // Chubby Figure-1 tube thickness: 22px on regular panes, 16-18px on compact/nested panes
+  let tubeWidth;
+  if (Number.isFinite(options.tubeWidth) && options.tubeWidth > 0) {
+    tubeWidth = options.tubeWidth;
+  } else if (minDim < 120) {
+    tubeWidth = clamp(minDim * 0.22, 11, 14);
+  } else if (minDim < 340) {
+    tubeWidth = clamp(15 + ((minDim - 120) / 220) * 3, 16, 18);
+  } else {
+    tubeWidth = 22;
+  }
+
+  const scale = tubeWidth / LONGCAT_METRICS.tubePx;
+  const headW = LONGCAT_METRICS.head.width * scale;
+  const headH = LONGCAT_METRICS.head.height * scale;
+  const tailW = LONGCAT_METRICS.tail.width * scale;
+  const tailH = LONGCAT_METRICS.tail.height * scale;
+  const overlapPx = clamp(options.overlapPx ?? 1.5, 0.5, 3);
+
+  // Position tube centerline slightly outward (-5px on normal panes, -3px on compact)
+  // so pane content & header controls stay crisp while hair stays inside canvas margins.
+  const inset = Number.isFinite(options.inset) ? options.inset : (tubeWidth >= 20 ? -5 : -3);
   const x0 = inset;
   const y0 = inset;
   const x1 = w - inset;
   const y1 = h - inset;
-  const bw = Math.max(8, x1 - x0);
-  const bh = Math.max(8, y1 - y0);
-  const r = Math.max(4, Math.min(Number(radius) || 18, bw / 2 - 2, bh / 2 - 2));
+  const bw = Math.max(16, x1 - x0);
+  const bh = Math.max(16, y1 - y0);
+  const r = Math.max(6, Math.min(Number(radius) || 24, bw / 2 - 4, bh / 2 - 4));
 
-  const edge = EDGES.includes(placement?.edge) ? placement.edge : 'top';
-  const rawT = Number.isFinite(placement?.t) ? placement.t : 0.45;
-  const t = edge === 'top' ? clamp(rawT, 0.24, 0.64) : clamp(rawT, 0.22, 0.72);
-  const dir = placement?.dir === -1 ? -1 : 1;
-  const wrapFraction = clamp(
-    Number.isFinite(placement?.wrapFraction) ? placement.wrapFraction : 0.9,
-    0.25,
-    0.95,
-  );
-
-  const lTop = Math.max(0.01, bw - 2 * r);
-  const lRight = Math.max(0.01, bh - 2 * r);
+  const lTop = Math.max(1, bw - 2 * r);
+  const lRight = Math.max(1, bh - 2 * r);
   const lBot = lTop;
   const lLeft = lRight;
   const lArc = (Math.PI / 2) * r;
 
   const rawSegs = [
-    { kind: 'line', xA: x0 + r, yA: y0, xB: x1 - r, yB: y0, len: lTop },
+    { kind: 'line', edge: 'top', xA: x0 + r, yA: y0, xB: x1 - r, yB: y0, len: lTop },
     { kind: 'arc', cx: x1 - r, cy: y0 + r, a0: -Math.PI / 2, len: lArc },
-    { kind: 'line', xA: x1, yA: y0 + r, xB: x1, yB: y1 - r, len: lRight },
+    { kind: 'line', edge: 'right', xA: x1, yA: y0 + r, xB: x1, yB: y1 - r, len: lRight },
     { kind: 'arc', cx: x1 - r, cy: y1 - r, a0: 0, len: lArc },
-    { kind: 'line', xA: x1 - r, yA: y1, xB: x0 + r, yB: y1, len: lBot },
+    { kind: 'line', edge: 'bottom', xA: x1 - r, yA: y1, xB: x0 + r, yB: y1, len: lBot },
     { kind: 'arc', cx: x0 + r, cy: y1 - r, a0: Math.PI / 2, len: lArc },
-    { kind: 'line', xA: x0, yA: y1 - r, xB: x0, yB: y0 + r, len: lLeft },
+    { kind: 'line', edge: 'left', xA: x0, yA: y1 - r, xB: x0, yB: y0 + r, len: lLeft },
     { kind: 'arc', cx: x0 + r, cy: y0 + r, a0: Math.PI, len: lArc },
   ];
 
@@ -101,6 +147,17 @@ export function buildLongcatGeometry(width, height, radius = 18, placement = nul
     return { ...seg, index, startS, endS: acc };
   });
   const perimeter = acc;
+
+  function normS(s) {
+    return ((s % perimeter) + perimeter) % perimeter;
+  }
+
+  function findSegIndex(sNorm) {
+    for (let i = 0; i < segs.length; i++) {
+      if (sNorm < segs[i].endS || i === segs.length - 1) return i;
+    }
+    return 0;
+  }
 
   function evalSeg(seg, sClamped) {
     const local = clamp(sClamped - seg.startS, 0, seg.len);
@@ -133,37 +190,118 @@ export function buildLongcatGeometry(width, height, radius = 18, placement = nul
     };
   }
 
-  function normS(s) {
-    return ((s % perimeter) + perimeter) % perimeter;
-  }
-
-  function findSegIndex(sNorm) {
-    for (let i = 0; i < segs.length; i++) {
-      if (sNorm < segs[i].endS || i === segs.length - 1) return i;
-    }
-    return 0;
-  }
-
   function pointAt(s) {
     const sn = normS(s);
     const idx = findSegIndex(sn);
-    return evalSeg(segs[idx], sn);
+    return { ...evalSeg(segs[idx], sn), segIndex: idx, kind: segs[idx].kind };
   }
 
-  let startS = 0;
-  if (edge === 'top') {
-    startS = segs[0].startS + t * segs[0].len;
-  } else if (edge === 'right') {
-    startS = segs[2].startS + t * segs[2].len;
-  } else if (edge === 'bottom') {
-    startS = segs[4].startS + (1 - t) * segs[4].len;
+  let edge = EDGES.includes(placement?.edge) ? placement.edge : 'top';
+  const dir = placement?.dir === -1 ? -1 : 1;
+  const rawT = Number.isFinite(placement?.t) ? placement.t : 0.48;
+  const desiredWrap = clamp(
+    Number.isFinite(placement?.wrapFraction) ? placement.wrapFraction : 0.72,
+    0.45,
+    0.85,
+  );
+
+  // If chosen edge is much shorter than headH and perpendicular axis is longer, keep valid clamp
+  const startSegIdx = EDGE_TO_SEG[edge];
+  const startSeg = segs[startSegIdx];
+
+  // Ensure head (which extends headH BEHIND startS opposite dir) stays cleanly on the straight edge
+  const headBackMargin = Math.min(headH * 0.74, Math.max(4, startSeg.len * 0.62));
+  const startAheadMargin = Math.min(12, startSeg.len * 0.2);
+
+  // Map normalized t along edge (left->right for top/bottom, top->bottom for right/left) to raw local offset
+  let localFromStart;
+  if (edge === 'top' || edge === 'right') {
+    localFromStart = clamp(rawT, 0.15, 0.85) * startSeg.len;
   } else {
-    startS = segs[6].startS + (1 - t) * segs[6].len;
+    localFromStart = (1 - clamp(rawT, 0.15, 0.85)) * startSeg.len;
   }
 
-  const bodyLen = wrapFraction * perimeter;
-  const startPt = pointAt(startS);
+  if (dir === 1) {
+    const lo = Math.min(headBackMargin, startSeg.len - startAheadMargin);
+    const hi = Math.max(lo, startSeg.len - startAheadMargin);
+    localFromStart = clamp(localFromStart, lo, hi);
+  } else {
+    const hi = Math.max(startAheadMargin, startSeg.len - headBackMargin);
+    const lo = Math.min(startAheadMargin, hi);
+    localFromStart = clamp(localFromStart, lo, hi);
+  }
+  const startS = startSeg.startS + localFromStart;
 
+  // Smart end-point placement:
+  // 1) Must land strictly on a straight segment (NOT inside a corner arc)
+  // 2) Must leave room ahead for tailH on that straight segment
+  // 3) Must leave clearance (perimeter - bodyLen) >= headH + tailH + 14 so head & tail never collide
+  const minHeadTailGap = headH + tailH + 14;
+  const maxBodyLen = Math.max(24, perimeter - minHeadTailGap);
+  const minBodyLen = Math.min(maxBodyLen, Math.max(24, perimeter * 0.36));
+  const targetLen = clamp(desiredWrap * perimeter, minBodyLen, maxBodyLen);
+
+  function forwardDist(fromS, toS) {
+    return dir === 1 ? normS(toS - fromS) : normS(fromS - toS);
+  }
+
+  let bestLen = null;
+  let bestScore = Infinity;
+
+  for (const sIdx of STRAIGHT_INDICES) {
+    const seg = segs[sIdx];
+    const tailAheadNeed = Math.min(tailH * 0.72, Math.max(4, seg.len * 0.52));
+    const tailEntryNeed = Math.min(10, seg.len * 0.18);
+    let candLo;
+    let candHi;
+    if (dir === 1) {
+      candLo = seg.startS + tailEntryNeed;
+      candHi = seg.endS - tailAheadNeed;
+    } else {
+      candLo = seg.startS + tailAheadNeed;
+      candHi = seg.endS - tailEntryNeed;
+    }
+    if (candHi < candLo) {
+      const mid = (seg.startS + seg.endS) * 0.5;
+      candLo = mid;
+      candHi = mid;
+    }
+
+    // Sample candidate points along [candLo, candHi] and find closest valid length to targetLen
+    const steps = 16;
+    for (let k = 0; k <= steps; k++) {
+      const candS = candLo + ((candHi - candLo) * k) / steps;
+      const d = forwardDist(startS, candS);
+      if (d < minBodyLen || d > maxBodyLen) continue;
+      // Slight preference for landing on a different edge than start when pane is spacious
+      const sameEdgePenalty = sIdx === startSegIdx ? 18 : 0;
+      const score = Math.abs(d - targetLen) + sameEdgePenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        bestLen = d;
+      }
+    }
+  }
+
+  // Fallback for ultra-compact panes: land cleanly at midpoint of best straight segment
+  if (bestLen === null) {
+    for (const sIdx of STRAIGHT_INDICES) {
+      const seg = segs[sIdx];
+      const mid = (seg.startS + seg.endS) * 0.5;
+      const d = forwardDist(startS, mid);
+      if (d >= 16 && d <= Math.max(24, perimeter - 24)) {
+        const score = Math.abs(d - targetLen);
+        if (score < bestScore) {
+          bestScore = score;
+          bestLen = d;
+        }
+      }
+    }
+  }
+  const bodyLen = bestLen ?? clamp(targetLen, 16, Math.max(20, perimeter - 24));
+
+  // Trace exact SVG Mid path from startS along dir for bodyLen
+  const startPt = pointAt(startS);
   const cmds = [`M ${fmt(startPt.x)} ${fmt(startPt.y)}`];
   let rem = bodyLen;
   let curS = startS;
@@ -219,61 +357,70 @@ export function buildLongcatGeometry(width, height, radius = 18, placement = nul
 
   const endS = normS(startS + dir * bodyLen);
   const endPt = pointAt(endS);
-  const exitTx = dir * endPt.tx;
-  const exitTy = dir * endPt.ty;
 
-  // Decorative 4-point Gemini sparkles near head & tail
-  const headStarPt = pointAt(startS + dir * Math.min(44, bodyLen * 0.12));
-  const tailStarPt = pointAt(endS - dir * Math.min(26, bodyLen * 0.08));
-  const stars = [
-    {
-      x: fmt(headStarPt.x + headStarPt.nx * 7.5),
-      y: fmt(headStarPt.y + headStarPt.ny * 7.5),
-      size: 5.5,
-      color: '#ffd6ee',
-    },
-    {
-      x: fmt(tailStarPt.x + tailStarPt.nx * 6.5),
-      y: fmt(tailStarPt.y + tailStarPt.ny * 6.5),
-      size: 4.5,
-      color: '#ffe8a8',
-    },
-  ];
+  const stx = dir * startPt.tx;
+  const sty = dir * startPt.ty;
+  const etx = dir * endPt.tx;
+  const ety = dir * endPt.ty;
 
-  // Scale head cleanly on smaller panes
-  const minDim = Math.min(w, h);
-  const headScale = clamp(minDim / 220, 0.72, 1);
-  const headWidth = fmt(56 * headScale);
+  const headAngleDeg = tangentToSpriteDeg(stx, sty);
+  const tailAngleDeg = tangentToSpriteDeg(etx, ety);
+
+  // Overlap sprites by overlapPx along the tube so subpixel AA never produces a gap
+  const headAnchorX = startPt.x + stx * overlapPx;
+  const headAnchorY = startPt.y + sty * overlapPx;
+  const tailAnchorX = endPt.x - etx * overlapPx;
+  const tailAnchorY = endPt.y - ety * overlapPx;
 
   return {
     width: fmt(w),
     height: fmt(h),
     radius: fmt(r),
+    inset: fmt(inset),
+    tubeWidth: fmt(tubeWidth),
+    scale: Number(scale.toFixed(5)),
     perimeter: fmt(perimeter),
     bodyLength: fmt(bodyLen),
+    clearance: fmt(perimeter - bodyLen),
     edge,
-    t,
+    endEdge: segs[endPt.segIndex]?.edge ?? null,
+    startOnStraight: startPt.kind === 'line',
+    endOnStraight: endPt.kind === 'line',
     dir,
-    wrapFraction,
+    wrapFraction: Number((bodyLen / perimeter).toFixed(4)),
     pathD: cmds.join(' '),
+    strokes: {
+      outline: fmt(tubeWidth * LONGCAT_METRICS.outlineFrac),
+      fur: fmt(tubeWidth * LONGCAT_METRICS.furFrac),
+      edge: fmt(tubeWidth * LONGCAT_METRICS.edgeFrac),
+      belly: fmt(tubeWidth * LONGCAT_METRICS.bellyFrac),
+    },
     start: {
       x: fmt(startPt.x),
       y: fmt(startPt.y),
+      tx: fmt(stx),
+      ty: fmt(sty),
       nx: fmt(startPt.nx),
       ny: fmt(startPt.ny),
-      angleDeg: EDGE_ANGLES[edge],
-      headWidth,
+      anchorX: fmt(headAnchorX),
+      anchorY: fmt(headAnchorY),
+      angleDeg: headAngleDeg,
+      headWidth: fmt(headW),
+      headHeight: fmt(headH),
     },
     end: {
       x: fmt(endPt.x),
       y: fmt(endPt.y),
-      tx: fmt(exitTx),
-      ty: fmt(exitTy),
+      tx: fmt(etx),
+      ty: fmt(ety),
       nx: fmt(endPt.nx),
       ny: fmt(endPt.ny),
-      tailTransform: `matrix(${fmt(exitTx)} ${fmt(exitTy)} ${fmt(endPt.nx)} ${fmt(endPt.ny)} ${fmt(endPt.x)} ${fmt(endPt.y)})`,
+      anchorX: fmt(tailAnchorX),
+      anchorY: fmt(tailAnchorY),
+      angleDeg: tailAngleDeg,
+      tailWidth: fmt(tailW),
+      tailHeight: fmt(tailH),
     },
-    stars,
   };
 }
 
@@ -287,21 +434,6 @@ function createSvgEl(doc, tag, attrs = {}) {
   return el;
 }
 
-function starPath(cx, cy, r) {
-  const inner = r * 0.34;
-  return [
-    `M ${fmt(cx)} ${fmt(cy - r)}`,
-    `L ${fmt(cx + inner)} ${fmt(cy - inner)}`,
-    `L ${fmt(cx + r)} ${fmt(cy)}`,
-    `L ${fmt(cx + inner)} ${fmt(cy + inner)}`,
-    `L ${fmt(cx)} ${fmt(cy + r)}`,
-    `L ${fmt(cx - inner)} ${fmt(cy + inner)}`,
-    `L ${fmt(cx - r)} ${fmt(cy)}`,
-    `L ${fmt(cx - inner)} ${fmt(cy - inner)}`,
-    'Z',
-  ].join(' ');
-}
-
 function readRadiusPx(pane, doc) {
   try {
     const view = doc?.defaultView || globalThis;
@@ -309,7 +441,7 @@ function readRadiusPx(pane, doc) {
     const parsed = parseFloat(cs?.borderTopLeftRadius || '');
     if (Number.isFinite(parsed) && parsed > 0) return parsed;
   } catch {}
-  return 18;
+  return 24;
 }
 
 function measurePane(pane) {
@@ -320,15 +452,14 @@ function measurePane(pane) {
 }
 
 /**
- * Mount live Gemini longcat border overlays on every `.pane[data-pane]`
- * inside the canvas and floating layer.
+ * Mount live 3-segment (Head -> Bendable Mid -> Tail) Gemini longcat borders
+ * onto every `.pane[data-pane]` inside the canvas and floating layer.
  */
 export function mountLongcatBorders(ctx, options = {}) {
   const doc = ctx?.body?.ownerDocument || ctx?.root?.ownerDocument || globalThis.document;
   const rng = typeof options.rng === 'function' ? options.rng : Math.random;
   const placements = new Map();
-  const overlays = new Map(); // paneEl -> { frame, svg, outline, fur, belly, tailGroup, starsGroup, headImg, gradId, observer }
-  let gradSeq = 0;
+  const overlays = new Map();
   let destroyed = false;
 
   function getPlacement(paneId) {
@@ -341,7 +472,6 @@ export function mountLongcatBorders(ctx, options = {}) {
   }
 
   function createOverlay(paneEl, paneId) {
-    const gradId = `jikimao-tail-grad-${++gradSeq}`;
     const frame = doc.createElement('div');
     frame.className = 'jikimao-cat-frame';
     frame.setAttribute('aria-hidden', 'true');
@@ -352,77 +482,37 @@ export function mountLongcatBorders(ctx, options = {}) {
       overflow: 'visible',
     });
 
-    const defs = createSvgEl(doc, 'defs');
-    const grad = createSvgEl(doc, 'linearGradient', {
-      id: gradId,
-      x1: '0%',
-      y1: '20%',
-      x2: '100%',
-      y2: '80%',
-    });
-    grad.append(
-      createSvgEl(doc, 'stop', { offset: '0%', 'stop-color': '#9a8ce0' }),
-      createSvgEl(doc, 'stop', { offset: '48%', 'stop-color': '#e7b4e4' }),
-      createSvgEl(doc, 'stop', { offset: '100%', 'stop-color': '#fffaff' }),
-    );
-    defs.append(grad);
+    const mkPath = (cls, stroke) =>
+      createSvgEl(doc, 'path', {
+        class: cls,
+        fill: 'none',
+        stroke,
+        'stroke-linecap': 'butt',
+        'stroke-linejoin': 'round',
+      });
 
-    const outline = createSvgEl(doc, 'path', {
-      class: 'jikimao-cat-outline',
-      fill: 'none',
-      stroke: '#2e234e',
-      'stroke-width': '13',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    });
-    const fur = createSvgEl(doc, 'path', {
-      class: 'jikimao-cat-fur',
-      fill: 'none',
-      stroke: '#9483d8',
-      'stroke-width': '9.6',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    });
-    const belly = createSvgEl(doc, 'path', {
-      class: 'jikimao-cat-belly',
-      fill: 'none',
-      stroke: '#fcf9ff',
-      'stroke-width': '5.4',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    });
+    const outline = mkPath('jikimao-cat-outline', LONGCAT_METRICS.outlineColor);
+    const fur = mkPath('jikimao-cat-fur', LONGCAT_METRICS.furColor);
+    const edgeBand = mkPath('jikimao-cat-edge', LONGCAT_METRICS.edgeColor);
+    const belly = mkPath('jikimao-cat-belly', LONGCAT_METRICS.bellyColor);
 
-    const tailGroup = createSvgEl(doc, 'g', { class: 'jikimao-cat-tail' });
-    const tailOuter = createSvgEl(doc, 'path', {
-      d: 'M -2 -4.6 C 7 -5.2 16 -2.6 23.2 3.8 C 27 7.2 29.6 11.4 28.4 14.4 C 24.4 14.8 19.2 12.8 14.2 9.4 C 8.8 5.8 4.2 4.8 -2 4.6 Z',
-      fill: `url(#${gradId})`,
-      stroke: '#2e234e',
-      'stroke-width': '1.9',
-      'stroke-linejoin': 'round',
-      'stroke-linecap': 'round',
-    });
-    const tailHighlight = createSvgEl(doc, 'path', {
-      d: 'M 0 0 C 8 0.2 15.8 2.6 24.2 10.6',
-      fill: 'none',
-      stroke: '#ffffff',
-      'stroke-width': '2.4',
-      'stroke-linecap': 'round',
-      opacity: '0.78',
-    });
-    tailGroup.append(tailOuter, tailHighlight);
-
-    const starsGroup = createSvgEl(doc, 'g', { class: 'jikimao-cat-stars' });
-
-    svg.append(defs, outline, fur, belly, tailGroup, starsGroup);
+    svg.append(outline, fur, edgeBand, belly);
 
     const headImg = doc.createElement('img');
     headImg.className = 'jikimao-cat-head';
-    headImg.src = CAT_HEAD_URL;
+    headImg.src = LONGCAT_HEAD_URL;
     headImg.alt = '';
     headImg.decoding = 'async';
     headImg.draggable = false;
 
-    frame.append(svg, headImg);
+    const tailImg = doc.createElement('img');
+    tailImg.className = 'jikimao-cat-tail';
+    tailImg.src = LONGCAT_TAIL_URL;
+    tailImg.alt = '';
+    tailImg.decoding = 'async';
+    tailImg.draggable = false;
+
+    frame.append(svg, headImg, tailImg);
     paneEl.append(frame);
 
     const record = {
@@ -432,10 +522,10 @@ export function mountLongcatBorders(ctx, options = {}) {
       svg,
       outline,
       fur,
+      edgeBand,
       belly,
-      tailGroup,
-      starsGroup,
       headImg,
+      tailImg,
       observer: null,
     };
 
@@ -452,9 +542,9 @@ export function mountLongcatBorders(ctx, options = {}) {
   }
 
   function updateOverlay(record) {
-    const { paneEl, paneId, frame, svg, outline, fur, belly, tailGroup, starsGroup, headImg } = record;
+    const { paneEl, paneId, frame, svg, outline, fur, edgeBand, belly, headImg, tailImg } = record;
     const { width, height } = measurePane(paneEl);
-    if (width < 56 || height < 24) {
+    if (width < 72 || height < 28) {
       frame.style.display = 'none';
       return;
     }
@@ -464,67 +554,44 @@ export function mountLongcatBorders(ctx, options = {}) {
     const basePlacement = getPlacement(paneId);
     const radius = readRadiusPx(paneEl, doc);
 
-    // On folded panes, keep a tidy compact head on the top edge without body overflow
-    if (folded) {
-      const compactPlacement = {
-        ...basePlacement,
-        edge: 'top',
-        t: clamp(basePlacement.t, 0.3, 0.6),
-        wrapFraction: 0.78,
-      };
-      const geom = buildLongcatGeometry(width, height, Math.min(radius, height / 2 - 2), compactPlacement);
-      svg.setAttribute?.('viewBox', `0 0 ${geom.width} ${geom.height}`);
-      outline.setAttribute?.('d', geom.pathD);
-      fur.setAttribute?.('d', geom.pathD);
-      belly.setAttribute?.('d', geom.pathD);
-      outline.setAttribute?.('stroke-width', '8.5');
-      fur.setAttribute?.('stroke-width', '6.2');
-      belly.setAttribute?.('stroke-width', '3.4');
-      tailGroup.setAttribute?.('transform', `${geom.end.tailTransform} scale(0.68)`);
-      starsGroup.replaceChildren?.();
-
-      const hw = 40;
-      headImg.style.width = `${hw}px`;
-      headImg.style.left = `${geom.start.x}px`;
-      headImg.style.top = `${geom.start.y}px`;
-      headImg.style.transform = `translate(-50%, -56%) rotate(0deg)`;
-      return;
-    }
-
-    const geom = buildLongcatGeometry(width, height, radius, basePlacement);
-    const strokeScale = clamp(Math.min(width, height) / 180, 0.78, 1);
+    const geom = folded
+      ? buildLongcatGeometry(
+          width,
+          height,
+          Math.min(radius, height / 2 - 2),
+          { ...basePlacement, edge: 'top', dir: 1, t: 0.36, wrapFraction: 0.36 },
+          { tubeWidth: 13, inset: -1 },
+        )
+      : buildLongcatGeometry(width, height, radius, basePlacement);
 
     svg.setAttribute?.('viewBox', `0 0 ${geom.width} ${geom.height}`);
     outline.setAttribute?.('d', geom.pathD);
     fur.setAttribute?.('d', geom.pathD);
+    edgeBand.setAttribute?.('d', geom.pathD);
     belly.setAttribute?.('d', geom.pathD);
-    outline.setAttribute?.('stroke-width', String(fmt(13 * strokeScale)));
-    fur.setAttribute?.('stroke-width', String(fmt(9.6 * strokeScale)));
-    belly.setAttribute?.('stroke-width', String(fmt(5.4 * strokeScale)));
 
-    tailGroup.setAttribute?.('transform', `${geom.end.tailTransform} scale(${fmt(strokeScale)})`);
-
-    if (typeof starsGroup.replaceChildren === 'function') {
-      const starEls = geom.stars.map((s) =>
-        createSvgEl(doc, 'path', {
-          d: starPath(s.x, s.y, s.size * strokeScale),
-          fill: s.color,
-          stroke: '#35265c',
-          'stroke-width': '1',
-          'stroke-linejoin': 'round',
-        }),
-      );
-      starsGroup.replaceChildren(...starEls);
-    }
+    outline.setAttribute?.('stroke-width', String(geom.strokes.outline));
+    fur.setAttribute?.('stroke-width', String(geom.strokes.fur));
+    edgeBand.setAttribute?.('stroke-width', String(geom.strokes.edge));
+    belly.setAttribute?.('stroke-width', String(geom.strokes.belly));
 
     headImg.style.width = `${geom.start.headWidth}px`;
-    headImg.style.left = `${geom.start.x}px`;
-    headImg.style.top = `${geom.start.y}px`;
-    headImg.style.transform = `translate(-50%, -56%) rotate(${geom.start.angleDeg}deg)`;
+    headImg.style.height = `${geom.start.headHeight}px`;
+    headImg.style.left = `${geom.start.anchorX}px`;
+    headImg.style.top = `${geom.start.anchorY}px`;
+    headImg.style.transform = `translate(-50%, -100%) rotate(${geom.start.angleDeg}deg)`;
+
+    tailImg.style.width = `${geom.end.tailWidth}px`;
+    tailImg.style.height = `${geom.end.tailHeight}px`;
+    tailImg.style.left = `${geom.end.anchorX}px`;
+    tailImg.style.top = `${geom.end.anchorY}px`;
+    tailImg.style.transform = `translate(-50%, 0%) rotate(${geom.end.angleDeg}deg)`;
 
     if (frame.dataset) {
       frame.dataset.edge = geom.edge;
+      frame.dataset.endEdge = geom.endEdge || '';
       frame.dataset.dir = geom.dir === 1 ? 'cw' : 'ccw';
+      frame.dataset.tube = String(geom.tubeWidth);
     }
   }
 
@@ -553,14 +620,12 @@ export function mountLongcatBorders(ctx, options = {}) {
       }
     }
 
-    // Remove overlays from panes that were removed from DOM
     for (const paneEl of [...overlays.keys()]) {
       if (!activePanes.has(paneEl)) {
         removeOverlay(paneEl);
       }
     }
 
-    // Attach / update overlays on all active panes
     for (const paneEl of activePanes) {
       const paneId = paneEl.dataset?.pane || paneEl.getAttribute?.('data-pane') || '';
       if (!paneId) continue;
@@ -580,7 +645,6 @@ export function mountLongcatBorders(ctx, options = {}) {
   const onWinResize = () => sync();
   view?.addEventListener?.('resize', onWinResize);
 
-  // Initial sync
   sync();
 
   function destroy() {

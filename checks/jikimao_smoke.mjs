@@ -5,7 +5,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { activate, THEME_ID, PANE_TYPE } from '../web/index.js';
-import { EDGES, pickCatPlacement, buildLongcatGeometry } from '../web/longcat-border.js';
+import {
+  EDGES,
+  LONGCAT_METRICS,
+  pickCatPlacement,
+  buildLongcatGeometry,
+  tangentToSpriteDeg,
+} from '../web/longcat-border.js';
 import { createJikimaoState, SOUND_PACKS } from '../web/jikimao-pane.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -194,7 +200,9 @@ const requiredFiles = [
   'web/fluid-bg.js',
   'web/longcat-border.js',
   'web/jikimao-pane.js',
-  'web/assets/cat_head_peeking.webp',
+  'web/assets/longcat_head.webp',
+  'web/assets/longcat_mid.webp',
+  'web/assets/longcat_tail.webp',
   'web/assets/corner_girl_chinrest.webp',
   'web/assets/sprites/idle.webp',
   'web/assets/sprites/xd.webp',
@@ -225,11 +233,13 @@ for (let i = 0; i < 160; i++) {
   const p = pickCatPlacement(`pane-${i}`);
   assert.ok(EDGES.includes(p.edge));
   assert.ok(p.dir === 1 || p.dir === -1);
-  assert.ok(p.wrapFraction >= 0.86 && p.wrapFraction <= 0.93);
+  assert.ok(p.wrapFraction >= 0.64 && p.wrapFraction <= 0.80);
   if (p.edge === 'top') {
-    assert.ok(p.t >= 0.24 && p.t <= 0.64, `Top edge t out of safe range: ${p.t}`);
+    const lo = p.dir === 1 ? 0.34 : 0.28;
+    const hi = p.dir === 1 ? 0.64 : 0.56;
+    assert.ok(p.t >= lo && p.t <= hi, `Top edge t out of safe range: ${p.t}`);
   } else {
-    assert.ok(p.t >= 0.22 && p.t <= 0.72, `Edge ${p.edge} t out of range: ${p.t}`);
+    assert.ok(p.t >= 0.24 && p.t <= 0.74, `Edge ${p.edge} t out of range: ${p.t}`);
   }
   seenEdges.add(p.edge);
   seenDirs.add(p.dir);
@@ -237,50 +247,54 @@ for (let i = 0; i < 160; i++) {
 assert.equal(seenEdges.size, 4, 'Default Math.random should explore all 4 edges');
 assert.equal(seenDirs.size, 2, 'Default Math.random should explore both CW and CCW');
 
-// 3. Test buildLongcatGeometry on all 4 edges x both directions
-console.log('[3/5] Checking buildLongcatGeometry across all edges and directions...');
+// 3. Test tangentToSpriteDeg & 3-segment buildLongcatGeometry across all 4 edges x both directions
+console.log('[3/5] Checking tangentToSpriteDeg and 3-segment buildLongcatGeometry...');
+assert.equal(tangentToSpriteDeg(0, 1), 0, 'DOWN -> 0 deg');
+assert.equal(tangentToSpriteDeg(1, 0), -90, 'RIGHT -> -90 deg');
+assert.equal(tangentToSpriteDeg(0, -1), 180, 'UP -> 180 deg');
+assert.equal(tangentToSpriteDeg(-1, 0), 90, 'LEFT -> +90 deg');
+
 const SVG_PATH_RE = /^M -?\d+(?:\.\d+)? -?\d+(?:\.\d+)?(?: (?:L -?\d+(?:\.\d+)? -?\d+(?:\.\d+)?|A \d+(?:\.\d+)? \d+(?:\.\d+)? 0 0 [01] -?\d+(?:\.\d+)? -?\d+(?:\.\d+)?))+$/;
-const MATRIX_RE = /^matrix\((-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)\)$/;
 
 for (const edge of EDGES) {
   for (const dir of [1, -1]) {
-    const geom = buildLongcatGeometry(480, 320, 18, {
+    const geom = buildLongcatGeometry(520, 380, 24, {
       edge,
-      t: edge === 'top' ? 0.48 : 0.52,
+      t: edge === 'top' ? 0.45 : 0.5,
       dir,
-      wrapFraction: 0.9,
+      wrapFraction: 0.72,
     });
     assert.match(geom.pathD, SVG_PATH_RE, `Invalid SVG path for ${edge}/${dir}: ${geom.pathD}`);
     assert.ok(!geom.pathD.includes('NaN') && !geom.pathD.includes('Infinity'));
-    assert.ok(geom.start.x >= 0 && geom.start.x <= 480);
-    assert.ok(geom.start.y >= 0 && geom.start.y <= 320);
-    assert.ok(geom.end.x >= 0 && geom.end.x <= 480);
-    assert.ok(geom.end.y >= 0 && geom.end.y <= 320);
-    assert.ok(Math.abs(geom.bodyLength - geom.perimeter * 0.9) < 0.2);
+    assert.equal(geom.tubeWidth, 22, 'Regular pane should use chubby 22px tube');
+    assert.equal(geom.startOnStraight, true, `Start must land on straight segment (${edge}/${dir})`);
+    assert.equal(geom.endOnStraight, true, `End must land on straight segment (${edge}/${dir})`);
+    assert.ok(
+      geom.clearance >= geom.start.headHeight + geom.end.tailHeight + 10,
+      `Head and tail must not collide (${edge}/${dir}): clearance=${geom.clearance}`,
+    );
 
-    if (edge === 'top') {
-      assert.ok(geom.start.y <= 1.5, 'Top edge start y should lie on top border');
-      assert.ok(geom.start.x >= 100 && geom.start.x <= 340, 'Top edge start x should avoid title icon & action buttons');
-      assert.equal(geom.start.angleDeg, 0);
-    } else if (edge === 'right') {
-      assert.ok(geom.start.x >= 478.5);
-      assert.equal(geom.start.angleDeg, 90);
-    } else if (edge === 'bottom') {
-      assert.ok(geom.start.y >= 318.5);
-      assert.equal(geom.start.angleDeg, 180);
-    } else if (edge === 'left') {
-      assert.ok(geom.start.x <= 1.5);
-      assert.equal(geom.start.angleDeg, -90);
-    }
+    // Check zero-seam sprite scale ratio
+    const expectedScale = geom.tubeWidth / LONGCAT_METRICS.tubePx;
+    assert.ok(Math.abs(geom.start.headWidth - LONGCAT_METRICS.head.width * expectedScale) < 0.05);
+    assert.ok(Math.abs(geom.end.tailWidth - LONGCAT_METRICS.tail.width * expectedScale) < 0.05);
+    assert.ok(Math.abs(geom.strokes.outline - 22) < 0.05);
+    assert.ok(Math.abs(geom.strokes.fur - 22 * LONGCAT_METRICS.furFrac) < 0.05);
+    assert.ok(Math.abs(geom.strokes.edge - 22 * LONGCAT_METRICS.edgeFrac) < 0.05);
+    assert.ok(Math.abs(geom.strokes.belly - 22 * LONGCAT_METRICS.bellyFrac) < 0.05);
 
-    const m = geom.end.tailTransform.match(MATRIX_RE);
-    assert.ok(m, `Invalid tail matrix: ${geom.end.tailTransform}`);
-    const [, tx, ty, nx, ny] = m.map(Number);
-    assert.ok(Math.abs(Math.hypot(tx, ty) - 1) < 0.03, 'Exit tangent should be unit vector');
-    assert.ok(Math.abs(Math.hypot(nx, ny) - 1) < 0.03, 'Outward normal should be unit vector');
-    assert.equal(geom.stars.length, 2);
+    // Verify exact tangent rotation for start and end sprites
+    assert.equal(geom.start.angleDeg, tangentToSpriteDeg(geom.start.tx, geom.start.ty));
+    assert.equal(geom.end.angleDeg, tangentToSpriteDeg(geom.end.tx, geom.end.ty));
+    assert.ok(Math.abs(Math.hypot(geom.start.tx, geom.start.ty) - 1) < 0.02);
+    assert.ok(Math.abs(Math.hypot(geom.end.tx, geom.end.ty) - 1) < 0.02);
   }
 }
+
+// Verify compact nested pane uses scaled-down 16-18px tube
+const compactGeom = buildLongcatGeometry(300, 260, 22, { edge: 'top', t: 0.48, dir: 1, wrapFraction: 0.72 });
+assert.ok(compactGeom.tubeWidth >= 16 && compactGeom.tubeWidth <= 18, `Compact tubeWidth=${compactGeom.tubeWidth}`);
+assert.equal(compactGeom.endOnStraight, true);
 
 // 4. Test activate(api) registration and theme mount/onLayout/destroy lifecycle
 console.log('[4/5] Checking activate(api) and dynamic theme lifecycle...');
