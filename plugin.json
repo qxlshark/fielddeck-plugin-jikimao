@@ -1,0 +1,12 @@
+{
+  "id": "jikimao",
+  "version": "0.1.0",
+  "apiVersion": 2,
+  "scope": "client",
+  "title": "极其猫",
+  "description": "「极其猫 · 猫条流光」动态主题（粉蓝紫流体混色 + 随机猫条窗口边框 + 右下角手托头小人）与纯点击压缩回弹音效互动窗格",
+  "requires": [],
+  "externalRequirements": [],
+  "clientDir": "web",
+  "clientEntry": "index.js"
+}

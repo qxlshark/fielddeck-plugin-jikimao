@@ -1,0 +1,428 @@
+/* Fielddeck Dynamic Theme: jikimao-fluid (极其猫 · 猫条流光) */
+:root[data-theme-id="jikimao-fluid"] {
+  color-scheme: dark;
+
+  --base: #231942;
+  --side: rgba(31, 23, 62, 0.78);
+  --top: rgba(38, 28, 76, 0.72);
+  --panel: rgba(38, 28, 74, 0.62);
+  --raised: rgba(74, 57, 130, 0.64);
+
+  --title: #fbf8ff;
+  --text: #eae4f8;
+  --muted: #c6bce3;
+  --faint: #a79bc9;
+
+  --line: rgba(218, 200, 255, 0.28);
+  --line2: rgba(218, 200, 255, 0.16);
+  --accent: #f3a4d7;
+  --tint: rgba(243, 164, 215, 0.2);
+  --green: #7ee8c4;
+  --red: #ff9cb8;
+  --redbg: rgba(132, 36, 76, 0.42);
+
+  /* Generous margins & soft rounded corners for longcat border breathing room */
+  --fd-radius-pane: 18px;
+  --fd-radius-control: 8px;
+  --fd-radius-badge: 5px;
+  --fd-radius-dialog: 14px;
+  --fd-radius-nav: 9px;
+  --radius: var(--fd-radius-pane);
+
+  --fd-gap: 28px;
+  --fd-canvas-pad: 30px 30px 30px 30px;
+  --fd-container-pad: 26px;
+  --fd-pane-head-h: 40px;
+  --fd-bar-height: 48px;
+  --fd-footer-height: 26px;
+  --fd-border-width: 1px;
+  --fd-border-style: solid;
+
+  /* Frosted glass panes & chrome */
+  --fd-pane-bg: rgba(34, 25, 66, 0.56);
+  --fd-pane-head-bg: rgba(45, 34, 84, 0.62);
+  --fd-pane-shadow:
+    0 12px 32px rgba(24, 15, 58, 0.34),
+    inset 0 1px 0 rgba(255, 245, 255, 0.16);
+  --fd-pane-backdrop: blur(22px) saturate(1.35);
+  --fd-chrome-backdrop: blur(20px) saturate(1.3);
+  --fd-float-shadow:
+    0 18px 44px rgba(20, 12, 52, 0.52),
+    0 4px 14px rgba(154, 120, 255, 0.24);
+  --fd-float-shadow-focused:
+    0 22px 52px rgba(20, 12, 52, 0.62),
+    0 0 0 1px rgba(243, 164, 215, 0.45);
+  --fd-accent-fg: #2b173c;
+
+  /* Crisp pastel terminal ANSI palette */
+  --fd-term-bg: rgba(24, 18, 48, 0.74);
+  --fd-term-fg: #f0ebff;
+  --fd-term-cursor: #f3a4d7;
+  --fd-term-selection: rgba(164, 132, 255, 0.36);
+  --fd-term-black: #241b44;
+  --fd-term-red: #ff99b8;
+  --fd-term-green: #80e6c5;
+  --fd-term-yellow: #ffe094;
+  --fd-term-blue: #86c7ff;
+  --fd-term-magenta: #e6a8ff;
+  --fd-term-cyan: #8cecf2;
+  --fd-term-white: #f7f3ff;
+}
+
+/* Transparent shell frame above animated fluid background */
+:root[data-theme-id="jikimao-fluid"] body {
+  background: #231942;
+}
+
+:root[data-theme-id="jikimao-fluid"] .frame {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+:root[data-theme-id="jikimao-fluid"] .topbar {
+  background: linear-gradient(
+    90deg,
+    rgba(46, 33, 88, 0.76) 0%,
+    rgba(56, 38, 102, 0.68) 52%,
+    rgba(42, 34, 92, 0.76) 100%
+  );
+  border-bottom-color: rgba(226, 206, 255, 0.24);
+}
+
+:root[data-theme-id="jikimao-fluid"] footer {
+  background: rgba(31, 23, 62, 0.76);
+  border-top-color: rgba(226, 206, 255, 0.22);
+}
+
+:root[data-theme-id="jikimao-fluid"] .workspace-tab.selected {
+  background: rgba(243, 164, 215, 0.16);
+}
+
+:root[data-theme-id="jikimao-fluid"] .add-button {
+  background: linear-gradient(135deg, #f3a4d7 0%, #c89dff 100%);
+  border-color: rgba(255, 232, 248, 0.52);
+  color: #261538;
+  box-shadow: 0 4px 14px rgba(243, 164, 215, 0.28);
+}
+
+:root[data-theme-id="jikimao-fluid"] .add-button:hover {
+  filter: brightness(1.07);
+}
+
+/* Move outer canvas padding inside #canvas so outward peeking cat heads never clip */
+:root[data-theme-id="jikimao-fluid"] main {
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+:root[data-theme-id="jikimao-fluid"] #canvas {
+  padding: var(--fd-canvas-pad);
+  overflow: hidden;
+}
+
+@media (max-width: 620px) {
+  :root[data-theme-id="jikimao-fluid"] #canvas {
+    overflow: auto;
+  }
+}
+
+/* Dreamy thin lavender scrollbars inside panes */
+:root[data-theme-id="jikimao-fluid"] * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(218, 196, 255, 0.36) transparent;
+}
+
+:root[data-theme-id="jikimao-fluid"] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:root[data-theme-id="jikimao-fluid"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:root[data-theme-id="jikimao-fluid"] ::-webkit-scrollbar-thumb {
+  background: rgba(218, 196, 255, 0.34);
+  border-radius: 999px;
+}
+
+:root[data-theme-id="jikimao-fluid"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(243, 164, 215, 0.56);
+}
+
+:root[data-theme-id="jikimao-fluid"] .slot {
+  overflow: visible;
+}
+
+/* Pane overflow visible for longcat overlay; clip inner head & body neatly */
+:root[data-theme-id="jikimao-fluid"] .pane {
+  overflow: visible;
+  border-color: rgba(232, 216, 255, 0.22);
+}
+
+:root[data-theme-id="jikimao-fluid"] .pane.focused {
+  border-color: rgba(243, 164, 215, 0.52);
+  box-shadow:
+    0 14px 36px rgba(24, 15, 58, 0.42),
+    0 0 22px rgba(243, 164, 215, 0.2);
+}
+
+:root[data-theme-id="jikimao-fluid"] .pane > .pane-head {
+  border-radius: calc(var(--fd-radius-pane) - 1px) calc(var(--fd-radius-pane) - 1px) 0 0;
+  border-bottom-color: rgba(226, 206, 255, 0.16);
+}
+
+:root[data-theme-id="jikimao-fluid"] .pane.folded > .pane-head {
+  border-radius: calc(var(--fd-radius-pane) - 1px);
+}
+
+:root[data-theme-id="jikimao-fluid"] .pane > .pane-body {
+  border-radius: 0 0 calc(var(--fd-radius-pane) - 1px) calc(var(--fd-radius-pane) - 1px);
+  overflow: auto;
+}
+
+:root[data-theme-id="jikimao-fluid"] .pane.container-pane > .pane-head {
+  background: rgba(62, 44, 112, 0.68);
+}
+
+:root[data-theme-id="jikimao-fluid"] .pane.container-pane > .pane-body {
+  background: rgba(26, 18, 56, 0.34);
+  padding: var(--fd-container-pad);
+  overflow: auto;
+}
+
+:root[data-theme-id="jikimao-fluid"] .gutter:hover:after,
+:root[data-theme-id="jikimao-fluid"] .gutter:focus-visible:after {
+  background: rgba(243, 164, 215, 0.72);
+}
+
+/* Dialogs & menus glass treatment */
+:root[data-theme-id="jikimao-fluid"] dialog,
+:root[data-theme-id="jikimao-fluid"] #pane-menu,
+:root[data-theme-id="jikimao-fluid"] #toast {
+  background: rgba(34, 25, 68, 0.9);
+  backdrop-filter: blur(24px) saturate(1.3);
+  border-color: rgba(224, 204, 255, 0.34);
+  box-shadow: 0 20px 54px rgba(14, 9, 36, 0.62);
+}
+
+/* ========================================================================
+   Animated Pink-Blue-Purple Fluid Background + Heavy Gaussian Blur
+   ======================================================================== */
+.jikimao-fluid-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 16% 18%, rgba(255, 152, 224, 0.58) 0%, transparent 50%),
+    radial-gradient(circle at 84% 22%, rgba(104, 204, 255, 0.58) 0%, transparent 52%),
+    radial-gradient(circle at 50% 82%, rgba(176, 138, 255, 0.62) 0%, transparent 58%),
+    linear-gradient(135deg, #3c2670 0%, #573794 36%, #314899 70%, #2a1e58 100%);
+}
+
+.jikimao-fluid-blobs {
+  position: absolute;
+  inset: -14%;
+  filter: blur(42px) saturate(1.34);
+  transform: translateZ(0);
+}
+
+.jikimao-blob {
+  position: absolute;
+  border-radius: 44% 56% 52% 48% / 46% 42% 58% 54%;
+  mix-blend-mode: screen;
+  will-change: transform, border-radius;
+}
+
+.jikimao-blob-1 {
+  top: -6%;
+  left: -4%;
+  width: 56vw;
+  height: 54vh;
+  background: radial-gradient(circle at 38% 38%, #f69add 0%, #e47cc8 48%, rgba(242, 147, 214, 0) 76%);
+  opacity: 0.88;
+  animation: jikimao-drift-1 22s ease-in-out infinite alternate;
+}
+
+.jikimao-blob-2 {
+  top: 4%;
+  right: -8%;
+  width: 54vw;
+  height: 56vh;
+  background: radial-gradient(circle at 56% 44%, #72caff 0%, #5da8ff 50%, rgba(101, 191, 255, 0) 78%);
+  opacity: 0.86;
+  animation: jikimao-drift-2 26s ease-in-out infinite alternate;
+}
+
+.jikimao-blob-3 {
+  bottom: -14%;
+  left: 22%;
+  width: 62vw;
+  height: 58vh;
+  background: radial-gradient(circle at 50% 50%, #b18eff 0%, #8668f0 52%, rgba(164, 132, 255, 0) 78%);
+  opacity: 0.9;
+  animation: jikimao-drift-3 24s ease-in-out infinite alternate;
+}
+
+.jikimao-blob-4 {
+  top: 30%;
+  left: 28%;
+  width: 46vw;
+  height: 46vh;
+  background: conic-gradient(
+    from 40deg,
+    rgba(242, 147, 214, 0.72),
+    rgba(101, 191, 255, 0.72),
+    rgba(164, 132, 255, 0.78),
+    rgba(242, 147, 214, 0.72)
+  );
+  opacity: 0.62;
+  animation: jikimao-swirl-4 32s linear infinite;
+}
+
+.jikimao-blob-5 {
+  bottom: 4%;
+  right: 4%;
+  width: 42vw;
+  height: 42vh;
+  background: radial-gradient(circle at 50% 50%, #ffafe6 0%, #9b8bff 52%, rgba(164, 132, 255, 0) 78%);
+  opacity: 0.72;
+  animation: jikimao-drift-5 20s ease-in-out infinite alternate;
+}
+
+.jikimao-fluid-silk {
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(ellipse 68% 34% at 32% 46%, rgba(255, 206, 242, 0.24) 0%, transparent 72%),
+    radial-gradient(ellipse 60% 30% at 72% 60%, rgba(140, 216, 255, 0.26) 0%, transparent 70%);
+  filter: blur(28px);
+  animation: jikimao-silk-wave 18s ease-in-out infinite alternate;
+}
+
+.jikimao-fluid-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(30, 20, 62, 0.12) 0%,
+    rgba(36, 24, 70, 0.08) 50%,
+    rgba(24, 17, 52, 0.18) 100%
+  );
+}
+
+@keyframes jikimao-drift-1 {
+  0%   { transform: translate3d(0%, 0%, 0) scale(1) rotate(0deg); }
+  50%  { transform: translate3d(10%, 8%, 0) scale(1.12) rotate(16deg); }
+  100% { transform: translate3d(18%, 2%, 0) scale(1.04) rotate(28deg); }
+}
+
+@keyframes jikimao-drift-2 {
+  0%   { transform: translate3d(0%, 0%, 0) scale(1.04) rotate(0deg); }
+  50%  { transform: translate3d(-12%, 10%, 0) scale(1.14) rotate(-18deg); }
+  100% { transform: translate3d(-6%, 18%, 0) scale(0.98) rotate(-30deg); }
+}
+
+@keyframes jikimao-drift-3 {
+  0%   { transform: translate3d(-4%, 2%, 0) scale(1); }
+  50%  { transform: translate3d(8%, -10%, 0) scale(1.1); }
+  100% { transform: translate3d(-10%, -6%, 0) scale(1.05); }
+}
+
+@keyframes jikimao-swirl-4 {
+  0%   { transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1); }
+  50%  { transform: translate3d(6%, 5%, 0) rotate(180deg) scale(1.16); }
+  100% { transform: translate3d(-4%, -2%, 0) rotate(360deg) scale(1); }
+}
+
+@keyframes jikimao-drift-5 {
+  0%   { transform: translate3d(0%, 0%, 0) scale(0.96); }
+  100% { transform: translate3d(-14%, -12%, 0) scale(1.15); }
+}
+
+@keyframes jikimao-silk-wave {
+  0%   { transform: translate3d(-3%, 2%, 0) rotate(-3deg); }
+  100% { transform: translate3d(4%, -3%, 0) rotate(4deg); }
+}
+
+/* ========================================================================
+   Longcat Border Overlay (.jikimao-cat-frame)
+   ======================================================================== */
+.jikimao-cat-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.jikimao-cat-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 3px 6px rgba(24, 15, 56, 0.36));
+}
+
+.jikimao-cat-head {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 50% 56%;
+  filter: drop-shadow(0 3px 6px rgba(24, 15, 56, 0.42));
+}
+
+/* ========================================================================
+   Bottom-Right Chin-Resting Corner Mascot
+   ======================================================================== */
+.jikimao-corner-mascot {
+  position: fixed;
+  right: 10px;
+  bottom: var(--fd-footer-height, 26px);
+  width: clamp(128px, 13.5vw, 196px);
+  z-index: 1200;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: bottom right;
+  animation: jikimao-float 4.8s ease-in-out infinite;
+}
+
+.jikimao-corner-mascot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 8px 18px rgba(20, 12, 52, 0.52));
+}
+
+@keyframes jikimao-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50%      { transform: translate3d(0, -6px, 0); }
+}
+
+@media (max-width: 620px) {
+  :root[data-theme-id="jikimao-fluid"] {
+    --fd-gap: 18px;
+    --fd-canvas-pad: 18px 14px 16px 14px;
+    --fd-container-pad: 14px;
+    --fd-radius-pane: 14px;
+  }
+  .jikimao-corner-mascot {
+    width: 104px;
+    right: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jikimao-blob,
+  .jikimao-fluid-silk,
+  .jikimao-corner-mascot {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "fielddeck-plugin-jikimao",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Fielddeck Plugin API 2 client plugin providing the jikimao-fluid dynamic theme and the interactive jikimao bounce pane",
+  "license": "MIT",
+  "scripts": {
+    "test": "node checks/jikimao_smoke.mjs"
+  }
+}

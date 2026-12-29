@@ -1,0 +1,250 @@
+/* Fielddeck Plugin: jikimao interactive toy pane */
+.jikimao-pane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 14px;
+  gap: 10px;
+  overflow: hidden;
+  user-select: none;
+  background: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--accent) 13%, transparent) 0%,
+    transparent 68%
+  );
+}
+
+.jikimao-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+
+.jikimao-stage-aura {
+  position: absolute;
+  width: clamp(120px, 46%, 220px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 28%, transparent) 0%,
+    rgba(136, 176, 255, 0.16) 46%,
+    transparent 74%
+  );
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.jikimao-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+
+.jikimao-sparkle {
+  position: absolute;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 2px 8px rgba(32, 20, 66, 0.45);
+  pointer-events: none;
+  animation: jikimao-sparkle-float 0.76s cubic-bezier(0.22, 0.85, 0.36, 1) forwards;
+}
+
+@keyframes jikimao-sparkle-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.45) rotate(-14deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15) rotate(8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -48px))) scale(0.75) rotate(22deg);
+  }
+}
+
+.jikimao-combo-badge {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: 700 11px var(--mono);
+  letter-spacing: 0.06em;
+  color: #2c1642;
+  background: linear-gradient(135deg, #ffe293 0%, #f7a7dc 100%);
+  box-shadow: 0 4px 14px rgba(243, 164, 215, 0.42);
+  pointer-events: none;
+}
+
+.jikimao-combo-badge.pop {
+  animation: jikimao-combo-pop 0.32s cubic-bezier(0.2, 1.35, 0.4, 1);
+}
+
+@keyframes jikimao-combo-pop {
+  0%   { transform: translateX(-50%) scale(0.65); opacity: 0; }
+  65%  { transform: translateX(-50%) scale(1.12); opacity: 1; }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+.jikimao-cat-btn {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transform-origin: center 88%;
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.jikimao-cat-btn:hover {
+  filter: none;
+}
+
+.jikimao-cat-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 16px;
+}
+
+.jikimao-cat-btn.is-squished {
+  transform: scaleX(1.24) scaleY(0.74) translateY(10%);
+}
+
+.jikimao-cat-btn.is-rebounding {
+  animation: jikimao-rebound 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes jikimao-rebound {
+  0%   { transform: scaleX(1.24) scaleY(0.74) translateY(10%); }
+  36%  { transform: scaleX(0.88) scaleY(1.14) translateY(-5%); }
+  68%  { transform: scaleX(1.05) scaleY(0.96) translateY(1%); }
+  100% { transform: scaleX(1) scaleY(1) translateY(0); }
+}
+
+.jikimao-sprite {
+  position: relative;
+  z-index: 2;
+  width: clamp(116px, 34vmin, 204px);
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+  border-radius: 0 0 26px 26px;
+  filter: drop-shadow(0 8px 18px rgba(18, 12, 42, 0.34));
+}
+
+.jikimao-pane.is-compact .jikimao-sprite {
+  width: clamp(86px, 28vmin, 132px);
+}
+
+.jikimao-shadow {
+  position: absolute;
+  bottom: 0;
+  width: 82%;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 26%, rgba(164, 132, 255, 0.28)) 24%,
+    rgba(255, 232, 252, 0.32) 50%,
+    rgba(118, 204, 255, 0.28) 76%,
+    transparent 100%
+  );
+  border-top: 1px solid rgba(255, 244, 255, 0.28);
+  filter: blur(1px);
+  pointer-events: none;
+  z-index: 3;
+  transition: transform 90ms ease;
+}
+
+.jikimao-cat-btn.is-squished .jikimao-shadow {
+  transform: scaleX(1.18) scaleY(0.9);
+}
+
+.jikimao-controls {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--top) 82%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  max-width: 100%;
+}
+
+.jikimao-sound-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.jikimao-pill-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1.35;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.jikimao-pill-btn:hover {
+  background: var(--raised);
+  color: var(--title);
+}
+
+.jikimao-pill-btn.active {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  font-weight: 650;
+}
+
+.jikimao-counter {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font: 600 11px var(--mono);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--raised) 76%, transparent);
+  border: 1px solid var(--line2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jikimao-cat-btn.is-rebounding,
+  .jikimao-sparkle,
+  .jikimao-combo-badge.pop {
+    animation: none !important;
+  }
+}
