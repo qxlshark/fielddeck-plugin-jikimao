@@ -204,7 +204,8 @@ const requiredFiles = [
   'web/assets/longcat_head.webp',
   'web/assets/longcat_mid.webp',
   'web/assets/longcat_tail.webp',
-  'web/assets/corner_girl_chinrest.webp',
+  'web/assets/corner_girl_front.webp',
+  'web/assets/corner_girl_back.webp',
   'web/assets/sprites/idle.webp',
   'web/assets/sprites/xd.webp',
   'web/assets/sprites/grin.webp',
@@ -386,7 +387,8 @@ const handle = themes[0].mount({
 });
 
 assert.ok(doc.body.querySelector('#jikimao-fluid-bg'), 'Fluid background should be mounted');
-assert.ok(doc.body.querySelector('#jikimao-corner-mascot'), 'Corner mascot should be mounted');
+assert.ok(frame.querySelector('#jikimao-corner-mascot-back'), 'Back mascot layer should mount inside frame');
+assert.ok(frame.querySelector('#jikimao-corner-mascot-front'), 'Front mascot layer should mount inside frame');
 assert.equal(doc.querySelectorAll('.jikimao-cat-frame').length, 3, 'All 3 panes should receive longcat overlays');
 
 // Verify single-SVG unified <g class="jikimao-cat-whole"> structure with zero sibling HTML <img>
@@ -417,7 +419,8 @@ assert.equal(doc.querySelectorAll('.jikimao-cat-frame').length, 3, 'onLayout sho
 // Destroy theme and verify 100% cleanup
 handle.destroy();
 assert.equal(doc.body.querySelector('#jikimao-fluid-bg'), null, 'Fluid bg should be removed on destroy');
-assert.equal(doc.body.querySelector('#jikimao-corner-mascot'), null, 'Corner mascot should be removed on destroy');
+assert.equal(doc.body.querySelector('#jikimao-corner-mascot-back'), null, 'Back mascot layer should be removed on destroy');
+assert.equal(doc.body.querySelector('#jikimao-corner-mascot-front'), null, 'Front mascot layer should be removed on destroy');
 assert.equal(doc.querySelectorAll('.jikimao-cat-frame').length, 0, 'All longcat overlays should be removed on destroy');
 
 // 5. Test interactive jikimao state machine & pane DOM behavior
