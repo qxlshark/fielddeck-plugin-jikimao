@@ -8,9 +8,10 @@ import { activate, THEME_ID, PANE_TYPE } from '../web/index.js';
 import {
   EDGES,
   LONGCAT_METRICS,
+  LONGCAT_BANDS,
   pickCatPlacement,
   buildLongcatGeometry,
-  tangentToSpriteDeg,
+  buildOffsetSubPath,
 } from '../web/longcat-border.js';
 import { createJikimaoState, SOUND_PACKS } from '../web/jikimao-pane.js';
 
@@ -233,10 +234,10 @@ for (let i = 0; i < 160; i++) {
   const p = pickCatPlacement(`pane-${i}`);
   assert.ok(EDGES.includes(p.edge));
   assert.ok(p.dir === 1 || p.dir === -1);
-  assert.ok(p.wrapFraction >= 0.64 && p.wrapFraction <= 0.80);
+  assert.ok(p.wrapFraction >= 0.62 && p.wrapFraction <= 0.78);
   if (p.edge === 'top') {
-    const lo = p.dir === 1 ? 0.34 : 0.28;
-    const hi = p.dir === 1 ? 0.64 : 0.56;
+    const lo = p.dir === 1 ? 0.36 : 0.24;
+    const hi = p.dir === 1 ? 0.66 : 0.52;
     assert.ok(p.t >= lo && p.t <= hi, `Top edge t out of safe range: ${p.t}`);
   } else {
     assert.ok(p.t >= 0.24 && p.t <= 0.74, `Edge ${p.edge} t out of range: ${p.t}`);
@@ -247,54 +248,76 @@ for (let i = 0; i < 160; i++) {
 assert.equal(seenEdges.size, 4, 'Default Math.random should explore all 4 edges');
 assert.equal(seenDirs.size, 2, 'Default Math.random should explore both CW and CCW');
 
-// 3. Test tangentToSpriteDeg & 3-segment buildLongcatGeometry across all 4 edges x both directions
-console.log('[3/5] Checking tangentToSpriteDeg and 3-segment buildLongcatGeometry...');
-assert.equal(tangentToSpriteDeg(0, 1), 0, 'DOWN -> 0 deg');
-assert.equal(tangentToSpriteDeg(1, 0), -90, 'RIGHT -> -90 deg');
-assert.equal(tangentToSpriteDeg(0, -1), 180, 'UP -> 180 deg');
-assert.equal(tangentToSpriteDeg(-1, 0), 90, 'LEFT -> +90 deg');
-
+// 3. Test concentric asymmetric prone bands & single-SVG matrix transforms across all 4 edges x CW/CCW
+console.log('[3/5] Checking concentric prone bands and single-SVG matrix transforms...');
 const SVG_PATH_RE = /^M -?\d+(?:\.\d+)? -?\d+(?:\.\d+)?(?: (?:L -?\d+(?:\.\d+)? -?\d+(?:\.\d+)?|A \d+(?:\.\d+)? \d+(?:\.\d+)? 0 0 [01] -?\d+(?:\.\d+)? -?\d+(?:\.\d+)?))+$/;
+const MATRIX_RE = /^matrix\((-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)\)$/;
+const EXPECTED_INWARD = {
+  top: [0, 1],
+  right: [-1, 0],
+  bottom: [0, -1],
+  left: [1, 0],
+};
+
+// Verify concentric buildOffsetSubPath shifts start/end points strictly along inward normal
+const testBox = { x0: -4, y0: -4, x1: 524, y1: 384 };
+const pCenter = buildOffsetSubPath(testBox, 24, 'top', 140, 'left', 120, 1, 0);
+const pBelly = buildOffsetSubPath(testBox, 24, 'top', 140, 'left', 120, 1, 8);
+assert.match(pCenter, SVG_PATH_RE);
+assert.match(pBelly, SVG_PATH_RE);
+assert.ok(pCenter.startsWith('M 160 -4 '), `Unexpected center start: ${pCenter}`);
+assert.ok(pBelly.startsWith('M 160 4 '), `Inward offset +8 on top should shift y by +8 while keeping x=160: ${pBelly}`);
 
 for (const edge of EDGES) {
   for (const dir of [1, -1]) {
-    const geom = buildLongcatGeometry(520, 380, 24, {
+    const geom = buildLongcatGeometry(540, 400, 24, {
       edge,
-      t: edge === 'top' ? 0.45 : 0.5,
+      t: edge === 'top' ? 0.44 : 0.5,
       dir,
-      wrapFraction: 0.72,
+      wrapFraction: 0.7,
     });
-    assert.match(geom.pathD, SVG_PATH_RE, `Invalid SVG path for ${edge}/${dir}: ${geom.pathD}`);
-    assert.ok(!geom.pathD.includes('NaN') && !geom.pathD.includes('Infinity'));
-    assert.equal(geom.tubeWidth, 22, 'Regular pane should use chubby 22px tube');
-    assert.equal(geom.startOnStraight, true, `Start must land on straight segment (${edge}/${dir})`);
-    assert.equal(geom.endOnStraight, true, `End must land on straight segment (${edge}/${dir})`);
+    assert.equal(geom.tubeH, 22, 'Regular pane should use chubby 22px tubeH');
+    assert.equal(geom.startOnStraight, true);
+    assert.equal(geom.endOnStraight, true);
+    assert.equal(geom.bands.length, LONGCAT_BANDS.length);
+    for (const b of geom.bands) {
+      assert.match(b.d, SVG_PATH_RE, `Invalid SVG band path (${b.name}, ${edge}/${dir}): ${b.d}`);
+      assert.ok(!b.d.includes('NaN') && !b.d.includes('Infinity'));
+    }
     assert.ok(
-      geom.clearance >= geom.start.headHeight + geom.end.tailHeight + 10,
+      geom.clearance >= geom.start.imageW + geom.end.imageW + 10,
       `Head and tail must not collide (${edge}/${dir}): clearance=${geom.clearance}`,
     );
 
-    // Check zero-seam sprite scale ratio
-    const expectedScale = geom.tubeWidth / LONGCAT_METRICS.tubePx;
-    assert.ok(Math.abs(geom.start.headWidth - LONGCAT_METRICS.head.width * expectedScale) < 0.05);
-    assert.ok(Math.abs(geom.end.tailWidth - LONGCAT_METRICS.tail.width * expectedScale) < 0.05);
-    assert.ok(Math.abs(geom.strokes.outline - 22) < 0.05);
-    assert.ok(Math.abs(geom.strokes.fur - 22 * LONGCAT_METRICS.furFrac) < 0.05);
-    assert.ok(Math.abs(geom.strokes.edge - 22 * LONGCAT_METRICS.edgeFrac) < 0.05);
-    assert.ok(Math.abs(geom.strokes.belly - 22 * LONGCAT_METRICS.bellyFrac) < 0.05);
+    // Verify scale & single-SVG <image> matrix transform CW & CCW invariance
+    const expectedScale = geom.tubeH / LONGCAT_METRICS.tubeH;
+    assert.ok(Math.abs(geom.start.imageW - LONGCAT_METRICS.head.width * expectedScale) < 0.05);
+    assert.ok(Math.abs(geom.end.imageW - LONGCAT_METRICS.tail.width * expectedScale) < 0.05);
 
-    // Verify exact tangent rotation for start and end sprites
-    assert.equal(geom.start.angleDeg, tangentToSpriteDeg(geom.start.tx, geom.start.ty));
-    assert.equal(geom.end.angleDeg, tangentToSpriteDeg(geom.end.tx, geom.end.ty));
-    assert.ok(Math.abs(Math.hypot(geom.start.tx, geom.start.ty) - 1) < 0.02);
-    assert.ok(Math.abs(Math.hypot(geom.end.tx, geom.end.ty) - 1) < 0.02);
+    const hm = geom.start.transform.match(MATRIX_RE);
+    const tm = geom.end.transform.match(MATRIX_RE);
+    assert.ok(hm && tm, 'Head & Tail must use valid SVG matrix transforms');
+    const [, stx, sty, sinx, siny] = hm.map(Number);
+    const [, etx, ety, einx, einy] = tm.map(Number);
+    assert.deepEqual([sinx, siny], EXPECTED_INWARD[edge], `Start inward normal must point into pane (${edge}/${dir})`);
+    assert.deepEqual([einx, einy], EXPECTED_INWARD[geom.endEdge], `End inward normal must point into pane (${geom.endEdge}/${dir})`);
+    assert.ok(Math.abs(Math.hypot(stx, sty) - 1) < 0.01);
+    assert.ok(Math.abs(Math.hypot(etx, ety) - 1) < 0.01);
+    // Tangent & inward normal must be orthogonal
+    assert.ok(Math.abs(stx * sinx + sty * siny) < 1e-6);
+    assert.ok(Math.abs(etx * einx + ety * einy) < 1e-6);
   }
 }
 
-// Verify compact nested pane uses scaled-down 16-18px tube
-const compactGeom = buildLongcatGeometry(300, 260, 22, { edge: 'top', t: 0.48, dir: 1, wrapFraction: 0.72 });
-assert.ok(compactGeom.tubeWidth >= 16 && compactGeom.tubeWidth <= 18, `Compact tubeWidth=${compactGeom.tubeWidth}`);
+// Verify compact nested pane uses scaled-down 16-18px tubeH
+const compactGeom = buildLongcatGeometry(300, 260, 22, { edge: 'top', t: 0.48, dir: 1, wrapFraction: 0.7 });
+assert.ok(compactGeom.tubeH >= 16 && compactGeom.tubeH <= 18, `Compact tubeH=${compactGeom.tubeH}`);
 assert.equal(compactGeom.endOnStraight, true);
+
+// Verify theme.css applies drop-shadow ONLY on .jikimao-cat-whole (zero inter-segment self-shadow)
+const themeCss = readFileSync(join(ROOT, 'web', 'theme.css'), 'utf8');
+assert.match(themeCss, /\.jikimao-cat-whole\s*\{[^}]*filter:\s*drop-shadow\(/);
+assert.doesNotMatch(themeCss, /\.jikimao-cat-(svg|mid|head|tail)\s*\{[^}]*drop-shadow/);
 
 // 4. Test activate(api) registration and theme mount/onLayout/destroy lifecycle
 console.log('[4/5] Checking activate(api) and dynamic theme lifecycle...');
@@ -365,6 +388,17 @@ const handle = themes[0].mount({
 assert.ok(doc.body.querySelector('#jikimao-fluid-bg'), 'Fluid background should be mounted');
 assert.ok(doc.body.querySelector('#jikimao-corner-mascot'), 'Corner mascot should be mounted');
 assert.equal(doc.querySelectorAll('.jikimao-cat-frame').length, 3, 'All 3 panes should receive longcat overlays');
+
+// Verify single-SVG unified <g class="jikimao-cat-whole"> structure with zero sibling HTML <img>
+const firstFrame = pane1.querySelector('.jikimao-cat-frame');
+assert.equal(firstFrame.children.length, 1, 'Overlay frame must contain only ONE unified <svg>');
+assert.equal(firstFrame.children[0].tagName, 'SVG');
+const whole = firstFrame.querySelector('.jikimao-cat-whole');
+assert.ok(whole, 'Unified <g class="jikimao-cat-whole"> must exist');
+assert.ok(whole.querySelector('.jikimao-cat-mid'), 'Mid group must live inside whole group');
+assert.equal(whole.querySelectorAll('path').length, 4, 'Mid group must render 4 concentric bands');
+assert.equal(whole.querySelector('.jikimao-cat-head')?.tagName, 'IMAGE', 'Head must be an SVG <image>');
+assert.equal(whole.querySelector('.jikimao-cat-tail')?.tagName, 'IMAGE', 'Tail must be an SVG <image>');
 
 // Add a 4th pane & trigger onLayout
 const pane4 = doc.createElement('section');

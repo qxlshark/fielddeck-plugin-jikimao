@@ -29,9 +29,9 @@
   --fd-radius-nav: 9px;
   --radius: var(--fd-radius-pane);
 
-  --fd-gap: 38px;
-  --fd-canvas-pad: 38px 40px 36px 40px;
-  --fd-container-pad: 30px;
+  --fd-gap: 46px;
+  --fd-canvas-pad: 48px 50px 46px 50px;
+  --fd-container-pad: 38px;
   --fd-pane-head-h: 44px;
   --fd-bar-height: 48px;
   --fd-footer-height: 26px;
@@ -369,23 +369,18 @@
   height: 100%;
   display: block;
   overflow: visible;
-  filter: drop-shadow(0 3px 6px rgba(24, 15, 56, 0.36));
 }
 
-.jikimao-cat-head {
-  position: absolute;
-  pointer-events: none;
-  user-select: none;
-  transform-origin: 50% 100%;
-  filter: drop-shadow(0 3px 6px rgba(24, 15, 56, 0.4));
+/* Single unified shadow on the combined Head+Mid+Tail group — zero inter-segment self-shadow */
+.jikimao-cat-whole {
+  filter: drop-shadow(0 3px 6px rgba(20, 11, 46, 0.34));
 }
 
+.jikimao-cat-mid,
+.jikimao-cat-head,
 .jikimao-cat-tail {
-  position: absolute;
   pointer-events: none;
   user-select: none;
-  transform-origin: 50% 0%;
-  filter: drop-shadow(0 3px 6px rgba(24, 15, 56, 0.38));
 }
 
 /* ========================================================================
