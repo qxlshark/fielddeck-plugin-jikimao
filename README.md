@@ -1,6 +1,6 @@
 # fielddeck-plugin-jikimao
 
-Fielddeck Plugin API 2 纯前端扩展插件（`scope: "client"`），提供：
+Fielddeck Plugin API 2 纯前端扩展插件（`scope: "client"`，兼容 `fielddeck >= 0.3.1`），提供：
 
 1. **「极其猫 · 猫条流光」（`jikimao-fluid`）动态主题**
    - 粉 / 蓝 / 紫多团流体动态混色背景 + 强高斯模糊毛玻璃工作台质感（支持 `prefers-reduced-motion` 自动降级）
@@ -16,23 +16,18 @@ Fielddeck Plugin API 2 纯前端扩展插件（`scope: "client"`），提供：
 ### 1. 通过命令行参数加载
 
 ```bash
-fielddeck --plugin-dirs /path/to/fielddeck-plugin-jikimao --plugins system,services,terminal,files,jikimao
+fielddeck gateway --plugin-dir /path/to/fielddeck-plugin-jikimao --plugins system,services,terminal,files,jikimao
 ```
 
-### 2. 通过环境变量与配置文件加载
+### 2. 通过环境变量与 systemd 配置目录加载
 
 ```bash
 export FIELDDECK_PLUGIN_DIRS="/path/to/fielddeck-plugin-jikimao"
+export FIELDDECK_PLUGINS="system,services,terminal,files,jikimao"
+fielddeck gateway
 ```
 
-在 `fielddeck.json` 中启用 `jikimao`：
-
-```json
-{
-  "plugin_dirs": ["/path/to/fielddeck-plugin-jikimao"],
-  "plugins": ["system", "services", "terminal", "files", "jikimao"]
-}
-```
+使用 `scripts/serve.sh` / `fielddeck@gateway.service` 部署时，可将插件路径写入 `~/.config/fielddeck/plugin-dirs`（每行一个目录，或指向包含该插件目录的父目录），并在 `~/.config/fielddeck/plugins` 中启用 `jikimao`。
 
 ## 使用方式
 
